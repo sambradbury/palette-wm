@@ -40,7 +40,7 @@ function initRemoteRepo(remotePath: string, clonePath: string): void {
   const seedPath = join(dirname(remotePath), `${basename(remotePath, ".git")}-seed`);
 
   mkdirSync(remotePath, { recursive: true });
-  git("git init --bare", remotePath);
+  git("git init --bare -b main", remotePath);
 
   initRepo(seedPath);
   git("git branch -M main", seedPath);
@@ -95,9 +95,7 @@ describe("git", () => {
 
   describe("currentBranch", () => {
     test("returns the current branch name", () => {
-      const branch = currentBranch(repoPath);
-      // git init defaults to 'main' or 'master' depending on config
-      expect(["main", "master"]).toContain(branch);
+      expect(currentBranch(repoPath)).toBe("main");
     });
   });
 
