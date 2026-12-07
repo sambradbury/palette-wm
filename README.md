@@ -136,6 +136,20 @@ palette sync api-redesign   # one project
 palette sync                # all projects
 ```
 
+### Reset the current project's branches
+
+Run `pal reset` from the project directory or any of its worktrees. In each repo,
+it checks out the branch named in `.palette.yaml` and moves it to the latest
+commit on `origin`'s default branch (for example, `main` or `master`).
+This removes local-only commits from the configured branch. A different branch
+you had checked out stays unchanged, and nothing is pushed.
+
+By default, dirty worktrees are skipped. Use `pal reset -f` or `pal reset --force`
+to discard staged and unstaged changes across the project. Untracked files in
+the way of the checkout can be overwritten; unrelated untracked files are kept.
+Missing worktrees and other errors still produce a non-zero exit status without
+preventing the remaining repos from being processed.
+
 ### Save current branch state to config
 
 When you've switched branches inside a project and want the config to reflect that:

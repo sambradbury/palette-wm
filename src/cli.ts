@@ -9,6 +9,7 @@ import { statusCommand } from "./commands/status.js";
 import { removeCommand } from "./commands/remove.js";
 import { deleteCommand } from "./commands/delete.js";
 import { syncCommand } from "./commands/sync.js";
+import { resetCommand } from "./commands/reset.js";
 import { saveCommand } from "./commands/save.js";
 import { fromCommand } from "./commands/from.js";
 import { exportCommand } from "./commands/export.js";
@@ -73,6 +74,12 @@ program
   .command("sync [project]")
   .description("Pull latest changes in all repos of a project (or all projects)")
   .action(syncCommand);
+
+program
+  .command("reset")
+  .description("Reset this project's configured branches to each origin's default branch")
+  .option("-f, --force", "Discard uncommitted changes when resetting dirty worktrees")
+  .action(resetCommand);
 
 program
   .command("save <project>")
