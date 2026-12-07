@@ -1,4 +1,4 @@
-import { execSync, spawnSync } from "node:child_process";
+import { execFileSync, execSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
@@ -253,6 +253,23 @@ export function pullWorktree(worktreePath: string): void {
 
 export function getRemoteUrl(repoPath: string): string {
   return run("git remote get-url origin", repoPath);
+}
+
+export function resetWorktree(worktreePath: string, branch: string): void {
+  if (!existsSync(join(worktreePath, ".git"))) {
+    throw new Error("Worktree missing");
+  }
+
+  if (run("git status --porcelain --untracked-files=normal", worktreePath)) {
+    throw new Error("Worktree has uncommitted changes; commit or stash them first");
+  }
+
+  // Fetch the advertised default directly, even if the cached origin/HEAD is stale.
+  run("git fetch --no-tags origin HEAD", worktreePath);
+  execFileSync("git", ["checkout", "--no-overwrite-ignore", "-B", branch, "FETCH_HEAD", "--"], {
+    cwd: worktreePath,
+    stdio: "pipe",
+  });
 }
 
 export function cloneRepo(remoteUrl: string, targetPath: string): void {
