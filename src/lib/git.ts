@@ -255,18 +255,18 @@ export function getRemoteUrl(repoPath: string): string {
   return run("git remote get-url origin", repoPath);
 }
 
-export function resetWorktree(worktreePath: string, branch: string): void {
+export function resetWorktree(worktreePath: string, branch: string, force = false): void {
   if (!existsSync(join(worktreePath, ".git"))) {
     throw new Error("Worktree missing");
   }
 
-  if (run("git status --porcelain --untracked-files=normal", worktreePath)) {
-    throw new Error("Worktree has uncommitted changes; commit or stash them first");
+  if (!force && run("git status --porcelain --untracked-files=normal", worktreePath)) {
+    throw new Error("Worktree has uncommitted changes; commit or stash them, or use --force to discard them");
   }
 
   // Fetch the advertised default directly, even if the cached origin/HEAD is stale.
   run("git fetch --no-tags origin HEAD", worktreePath);
-  execFileSync("git", ["checkout", "--no-overwrite-ignore", "-B", branch, "FETCH_HEAD", "--"], {
+  execFileSync("git", ["checkout", force ? "--force" : "--no-overwrite-ignore", "-B", branch, "FETCH_HEAD", "--"], {
     cwd: worktreePath,
     stdio: "pipe",
   });

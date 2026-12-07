@@ -144,8 +144,11 @@ commit on `origin`'s default branch (for example, `main` or `master`).
 This removes local-only commits from the configured branch. A different branch
 you had checked out stays unchanged, and nothing is pushed.
 
-Dirty or missing worktrees are skipped with an error. The other repos are still
-processed, and the command exits non-zero if any repo could not be reset.
+By default, dirty worktrees are skipped. Use `pal reset -f` or `pal reset --force`
+to discard staged and unstaged changes across the project. Untracked files in
+the way of the checkout can be overwritten; unrelated untracked files are kept.
+Missing worktrees and other errors still produce a non-zero exit status without
+preventing the remaining repos from being processed.
 
 ### Save current branch state to config
 

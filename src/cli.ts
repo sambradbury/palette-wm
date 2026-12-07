@@ -78,6 +78,7 @@ program
 program
   .command("reset")
   .description("Reset this project's configured branches to each origin's default branch")
+  .option("-f, --force", "Discard uncommitted changes when resetting dirty worktrees")
   .action(resetCommand);
 
 program

@@ -41,8 +41,8 @@ function configure(repos: Record<string, { branch: string }>) {
   writeFileSync(join(project, ".palette.yaml"), JSON.stringify({ name: "project", repos }));
 }
 
-function reset(cwd: string) {
-  return spawnSync(process.execPath, [cli, "reset"], {
+function reset(cwd: string, ...flags: string[]) {
+  return spawnSync(process.execPath, [cli, "reset", ...flags], {
     cwd, env: { ...process.env, PALETTE_HOME: home }, encoding: "utf8",
   });
 }
@@ -80,4 +80,23 @@ test("reports missing and dirty worktrees without skipping later clean repos", (
   expect(git(dirty.worktree, "rev-parse", "HEAD")).toBe(before);
   expect(readFileSync(join(dirty.worktree, "upstream"), "utf8")).toBe("unsaved");
   expect(git(clean.worktree, "rev-parse", "HEAD")).toBe(git(clean.origin, "rev-parse", "HEAD"));
+});
+
+test.each(["-f", "--force"])("%s resets a dirty worktree without cleaning unrelated files", (flag) => {
+  const api = addRepo("api", "main");
+  configure({ api });
+  const { worktree, branch, origin } = api;
+  git(worktree, "checkout", "-b", "other");
+  writeFileSync(join(worktree, "scratch"), "staged");
+  git(worktree, "add", "scratch");
+  writeFileSync(join(worktree, "scratch"), "unstaged");
+  writeFileSync(join(worktree, "upstream"), "untracked collision");
+  writeFileSync(join(worktree, "notes"), "keep me");
+
+  expect(reset(project, flag).status).toBe(0);
+  expect(git(worktree, "symbolic-ref", "--short", "HEAD")).toBe(branch);
+  expect(git(worktree, "rev-parse", "HEAD")).toBe(git(origin, "rev-parse", "HEAD"));
+  expect(readFileSync(join(worktree, "upstream"), "utf8")).toBe("main");
+  expect(git(worktree, "status", "--porcelain")).toBe("?? notes");
+  expect(readFileSync(join(worktree, "notes"), "utf8")).toBe("keep me");
 });
