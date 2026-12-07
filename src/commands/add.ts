@@ -65,7 +65,7 @@ export function addCommand(projectName: string, repoPath: string, options: AddOp
 
   const settings = readSettings();
   copyFiles(resolvedRepo, worktreePath, settings.copy ?? []);
-  if (settings.install) runInstall(worktreePath);
+  if (settings.install) runInstall(resolvedRepo, worktreePath);
 
   config.repos[repoName] = { origin, branch };
   writeConfig(config);

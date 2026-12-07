@@ -127,8 +127,8 @@ Keys:
 
   install <true|false>
     Whether to automatically run the detected package manager install command
-    (e.g. npm install, bun install) after creating a new worktree. Defaults
-    to false.
+    (e.g. npm install, bun install) after creating a new worktree. Copies the
+    original repo's node_modules first when available. Defaults to false.
     Example: palette config set install true
 
   agent-instructions <text>

@@ -91,7 +91,7 @@ export function fromCommand(templateFile: string, options: FromOptions): void {
     }
 
     copyFiles(localPath, worktreePath, settings.copy ?? []);
-    if (settings.install) runInstall(worktreePath);
+    if (settings.install) runInstall(localPath, worktreePath);
 
     config.repos[repoName] = { origin, branch };
   }
