@@ -269,7 +269,7 @@ palette config set copy .env.local
 palette config unset copy .env.local
 
 # Automatically run the package manager install after creating a worktree
-# Detects: bun (bun.lockb) > pnpm (pnpm-lock.yaml) > yarn (yarn.lock) > npm
+# Detects: bun (bun.lock or bun.lockb) > pnpm (pnpm-lock.yaml) > yarn (yarn.lock) > npm
 palette config set install true
 
 # Set global agent instructions included in every project's agent file
@@ -287,6 +287,8 @@ palette config
 Settings are stored at `~/palette/.settings.yaml`.
 
 Copy patterns are matched against files in the **top-level** of the origin repo directory. Glob-style wildcards are supported (e.g. `.env*`, `*.local`). Files are only copied if they don't already exist in the worktree.
+
+With `install` enabled, `palette add` and `palette from` reuse installed dependencies when both checkouts use the same root package manager. Palette copies `node_modules` at the root and in nested directories with a `package.json` in the new worktree, without overwriting existing installs. A missing or non-relocatable dependency tree is skipped independently of the others. The package manager then runs once at the worktree root to reconcile dependencies for the branch.
 
 ### Project config
 
