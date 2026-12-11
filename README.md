@@ -101,6 +101,23 @@ palette add api-redesign ~/code/some-long-repo-name --name infra
 
 The repo must have an `origin` remote configured. palette stores the remote URL in the project config so the project can be exported and recreated elsewhere.
 
+### Copy a project's repo set
+
+```bash
+pal copy palettea paletteb
+```
+
+Creates `paletteb` with the same repo names and project-specific agent settings
+as `palettea`. It adds fresh worktrees from the existing local repos, so no
+`base-dir` is required. Branch selection and setup are the same as `palette add`:
+each repo uses branch `paletteb`, starting from the remote default branch if
+there is no `origin/paletteb`. If a repo appears more than once, additional
+worktrees use `paletteb-<repo-alias>`.
+
+This copies the repo set, not the source worktrees' edits or feature branches.
+An existing destination is never overwritten. If adding a repo fails, the new
+project retains the repos already added.
+
 ### Open a project
 
 ```bash
@@ -261,7 +278,7 @@ palette from api-redesign.palette.yaml --base-dir ~/code
 palette config set base-dir ~/code
 
 # Copy files matching a pattern into each new worktree (run multiple times to add more)
-# Applies to both `palette add` and `palette from`
+# Applies to `palette add`, `palette copy`, and `palette from`
 palette config set copy .env
 palette config set copy .env.local
 
@@ -288,7 +305,7 @@ Settings are stored at `~/palette/.settings.yaml`.
 
 Copy patterns are matched against files in the **top-level** of the origin repo directory. Glob-style wildcards are supported (e.g. `.env*`, `*.local`). Files are only copied if they don't already exist in the worktree.
 
-With `install` enabled, `palette add` and `palette from` reuse installed dependencies when both checkouts use the same root package manager. Palette copies `node_modules` at the root and in nested directories with a `package.json` in the new worktree, without overwriting existing installs. A missing or non-relocatable dependency tree is skipped independently of the others. The package manager then runs once at the worktree root to reconcile dependencies for the branch.
+With `install` enabled, `palette add`, `palette copy`, and `palette from` reuse installed dependencies when both checkouts use the same root package manager. Palette copies `node_modules` at the root and in nested directories with a `package.json` in the new worktree, without overwriting existing installs. A missing or non-relocatable dependency tree is skipped independently of the others. The package manager then runs once at the worktree root to reconcile dependencies for the branch.
 
 ### Project config
 
