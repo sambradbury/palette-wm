@@ -2,6 +2,7 @@
 import { createRequire } from "node:module";
 import { Command } from "commander";
 import { initCommand } from "./commands/init.js";
+import { copyCommand } from "./commands/copy.js";
 import { addCommand } from "./commands/add.js";
 import { openCommand } from "./commands/open.js";
 import { listCommand } from "./commands/list.js";
@@ -25,6 +26,11 @@ program
   .name("palette")
   .description("Manage multi-repo projects using git worktrees")
   .version(version);
+
+program
+  .command("copy <source> <destination>")
+  .description("Create a project with the same repos as an existing project")
+  .action(copyCommand);
 
 program
   .command("init <name>")

@@ -49,11 +49,12 @@ export function currentBranch(repoPath: string): string {
 }
 
 function refExists(repoPath: string, ref: string): boolean {
-  return tryRun(`git show-ref --verify --quiet ${ref}`, repoPath) !== null;
+  return spawnSync("git", ["show-ref", "--verify", "--quiet", ref], { cwd: repoPath }).status === 0;
 }
 
 function resolveRef(repoPath: string, ref: string): string | null {
-  return tryRun(`git rev-parse ${ref}`, repoPath);
+  const result = spawnSync("git", ["rev-parse", ref], { cwd: repoPath, encoding: "utf8" });
+  return result.status === 0 ? result.stdout.trim() : null;
 }
 
 function fetchOrigin(repoPath: string): void {
@@ -98,7 +99,7 @@ function getRemoteDefaultBranch(repoPath: string): string | null {
 }
 
 function fetchRemoteBranch(repoPath: string, branch: string): void {
-  run(`git fetch origin "refs/heads/${branch}:refs/remotes/origin/${branch}"`, repoPath);
+  execFileSync("git", ["fetch", "origin", `refs/heads/${branch}:refs/remotes/origin/${branch}`], { cwd: repoPath, stdio: "pipe" });
 }
 
 function ensureLocalBranchMatchesRef(repoPath: string, branch: string, expectedRef: string): void {
@@ -178,6 +179,8 @@ export function addWorktree(originPath: string, worktreePath: string, branch: st
 
   fetchOrigin(resolvedOrigin);
   syncRemoteHead(resolvedOrigin);
+  const add = (...args: string[]) =>
+    execFileSync("git", ["worktree", "add", ...args], { cwd: resolvedOrigin, stdio: "pipe" });
 
   const localBranchExists = refExists(resolvedOrigin, `refs/heads/${branch}`);
   const remoteBranchExists = refExists(resolvedOrigin, `refs/remotes/origin/${branch}`);
@@ -185,11 +188,11 @@ export function addWorktree(originPath: string, worktreePath: string, branch: st
   if (remoteBranchExists) {
     if (localBranchExists) {
       ensureLocalBranchMatchesRef(resolvedOrigin, branch, `refs/remotes/origin/${branch}`);
-      run(`git worktree add "${worktreePath}" ${branch}`, resolvedOrigin);
+      add("--", worktreePath, branch);
       return;
     }
 
-    run(`git worktree add "${worktreePath}" --track -b ${branch} origin/${branch}`, resolvedOrigin);
+    add("--track", "-b", branch, "--", worktreePath, `origin/${branch}`);
     return;
   }
 
@@ -203,11 +206,11 @@ export function addWorktree(originPath: string, worktreePath: string, branch: st
 
   if (localBranchExists) {
     ensureLocalBranchMatchesRef(resolvedOrigin, branch, `refs/remotes/origin/${defaultBranch}`);
-    run(`git worktree add "${worktreePath}" ${branch}`, resolvedOrigin);
+    add("--", worktreePath, branch);
     return;
   }
 
-  run(`git worktree add -b ${branch} "${worktreePath}" origin/${defaultBranch}`, resolvedOrigin);
+  add("-b", branch, "--", worktreePath, `origin/${defaultBranch}`);
 }
 
 /**
