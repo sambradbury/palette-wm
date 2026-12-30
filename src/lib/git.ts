@@ -1,4 +1,5 @@
-import { execFileSync, execSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync, execSync, spawnSync } from "node:child_process";
+import { promisify } from "node:util";
 import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
@@ -13,6 +14,13 @@ export interface BranchCleanupResult {
   status: "deleted" | "kept" | "missing";
   reason?: "checked_out" | "diverged" | "no_base";
   baseRef?: string;
+}
+
+const execAsync = promisify(execFile);
+
+async function git(cwd: string, ...args: string[]): Promise<string> {
+  const { stdout } = await execAsync("git", args, { cwd });
+  return stdout.trim();
 }
 
 function run(cmd: string, cwd?: string): string {
@@ -44,8 +52,8 @@ export function isGitRepo(path: string): boolean {
   return result.status === 0;
 }
 
-export function currentBranch(repoPath: string): string {
-  return run("git rev-parse --abbrev-ref HEAD", repoPath);
+export function currentBranch(repoPath: string): Promise<string> {
+  return git(repoPath, "rev-parse", "--abbrev-ref", "HEAD");
 }
 
 function refExists(repoPath: string, ref: string): boolean {
@@ -229,15 +237,14 @@ export function removeWorktree(worktreePath: string, force = false): void {
   run(`git worktree remove "${worktreePath}"${forceFlag}`, mainRepo);
 }
 
-export function getStatus(worktreePath: string): GitStatus {
-  const branch = tryRun("git rev-parse --abbrev-ref HEAD", worktreePath) ?? "unknown";
-  const dirtyOutput = tryRun("git status --porcelain", worktreePath) ?? "";
+export async function getStatus(worktreePath: string): Promise<GitStatus> {
+  const branch = await currentBranch(worktreePath).catch(() => "unknown");
+  const dirtyOutput = await git(worktreePath, "status", "--porcelain").catch(() => "");
   const dirty = dirtyOutput.length > 0;
 
-  const aheadBehind = tryRun(
-    "git rev-list --left-right --count @{upstream}...HEAD",
-    worktreePath
-  );
+  const aheadBehind = await git(
+    worktreePath, "rev-list", "--left-right", "--count", "@{upstream}...HEAD"
+  ).catch(() => null);
 
   let ahead = 0;
   let behind = 0;
@@ -250,29 +257,26 @@ export function getStatus(worktreePath: string): GitStatus {
   return { branch, dirty, ahead, behind };
 }
 
-export function pullWorktree(worktreePath: string): void {
-  run("git pull", worktreePath);
+export async function pullWorktree(worktreePath: string): Promise<void> {
+  await git(worktreePath, "pull");
 }
 
 export function getRemoteUrl(repoPath: string): string {
   return run("git remote get-url origin", repoPath);
 }
 
-export function resetWorktree(worktreePath: string, branch: string, force = false): void {
+export async function resetWorktree(worktreePath: string, branch: string, force = false): Promise<void> {
   if (!existsSync(join(worktreePath, ".git"))) {
     throw new Error("Worktree missing");
   }
 
-  if (!force && run("git status --porcelain --untracked-files=normal", worktreePath)) {
+  if (!force && await git(worktreePath, "status", "--porcelain", "--untracked-files=normal")) {
     throw new Error("Worktree has uncommitted changes; commit or stash them, or use --force to discard them");
   }
 
   // Fetch the advertised default directly, even if the cached origin/HEAD is stale.
-  run("git fetch --no-tags origin HEAD", worktreePath);
-  execFileSync("git", ["checkout", force ? "--force" : "--no-overwrite-ignore", "-B", branch, "FETCH_HEAD", "--"], {
-    cwd: worktreePath,
-    stdio: "pipe",
-  });
+  await git(worktreePath, "fetch", "--no-tags", "origin", "HEAD");
+  await git(worktreePath, "checkout", force ? "--force" : "--no-overwrite-ignore", "-B", branch, "FETCH_HEAD", "--");
 }
 
 export function cloneRepo(remoteUrl: string, targetPath: string): void {

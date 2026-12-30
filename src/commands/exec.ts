@@ -1,10 +1,12 @@
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { readConfig } from "../lib/config.js";
+import { forEachRepo } from "../lib/parallel.js";
 import { getProjectDir, detectProject } from "../lib/paths.js";
 
-export function execCommand(args: string[]): void {
+export async function execCommand([command, ...args]: string[]): Promise<void> {
   const projectName = detectProject();
   if (!projectName) {
     console.error("Not inside a palette project directory.");
@@ -13,39 +15,37 @@ export function execCommand(args: string[]): void {
 
   const config = readConfig(projectName);
   const projectDir = getProjectDir(projectName);
-  const repoNames = Object.keys(config.repos);
-
-  if (repoNames.length === 0) {
+  if (Object.keys(config.repos).length === 0) {
     console.log("No repos in this project.");
     return;
   }
 
-  let failures = 0;
-
-  for (const repoName of repoNames) {
-    const worktreePath = join(projectDir, repoName);
-
-    if (!existsSync(worktreePath)) {
+  await forEachRepo(config.repos, async (repoName, _, serial) => {
+    const cwd = join(projectDir, repoName);
+    if (!existsSync(cwd)) {
       console.log(`${repoName}: skipped (worktree missing)`);
-      failures++;
-      continue;
+      process.exitCode = 1;
+      return;
     }
 
-    console.log(`\n${repoName}/`);
-    const result = spawnSync(args[0], args.slice(1), {
-      cwd: worktreePath,
-      stdio: "inherit",
-    });
-
-    if (result.error) {
-      console.error(`  ${result.error.message}`);
-      failures++;
-    } else if (result.status !== 0) {
-      failures++;
+    const header = `\n${repoName}/`;
+    if (serial) console.log(header);
+    try {
+      const child = spawn(command, args, {
+        cwd,
+        stdio: serial ? "inherit" : ["ignore", "pipe", "pipe"],
+      });
+      // Keep binary output intact and preserve stdout/stderr for callers.
+      const output: [NodeJS.WritableStream, Buffer][] = [];
+      child.stdout?.on("data", (chunk) => output.push([process.stdout, chunk]));
+      child.stderr?.on("data", (chunk) => output.push([process.stderr, chunk]));
+      const [code] = await once(child, "close");
+      if (!serial) console.log(header);
+      for (const [stream, chunk] of output) stream.write(chunk);
+      if (code !== 0) process.exitCode = 1;
+    } catch (error) {
+      console.error(`${repoName}: ${(error as Error).message}`);
+      process.exitCode = 1;
     }
-  }
-
-  if (failures > 0) {
-    process.exit(1);
-  }
+  });
 }
