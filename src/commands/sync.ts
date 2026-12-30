@@ -2,12 +2,12 @@ import { join } from "node:path";
 import { existsSync, readdirSync } from "node:fs";
 import { readConfig } from "../lib/config.js";
 import { pullWorktree } from "../lib/git.js";
+import { forEachRepo } from "../lib/parallel.js";
 import { getProjectDir, getPaletteHome } from "../lib/paths.js";
 
-export function syncCommand(projectName?: string): void {
+export async function syncCommand(projectName?: string): Promise<void> {
   if (projectName) {
-    syncProject(projectName);
-    return;
+    return syncProject(projectName);
   }
 
   const paletteHome = getPaletteHome();
@@ -23,28 +23,27 @@ export function syncCommand(projectName?: string): void {
 
   for (const name of projects) {
     console.log(`\nSyncing ${name}...`);
-    syncProject(name);
+    await syncProject(name);
   }
 }
 
-function syncProject(projectName: string): void {
+async function syncProject(projectName: string): Promise<void> {
   const config = readConfig(projectName);
   const projectDir = getProjectDir(projectName);
 
-  for (const repoName of Object.keys(config.repos)) {
+  await forEachRepo(config.repos, async (repoName) => {
     const worktreePath = join(projectDir, repoName);
 
     if (!existsSync(worktreePath)) {
       console.log(`  ${repoName}: skipped (worktree missing)`);
-      continue;
+      return;
     }
 
     try {
-      process.stdout.write(`  ${repoName}: pulling... `);
-      pullWorktree(worktreePath);
-      console.log("done");
+      await pullWorktree(worktreePath);
+      console.log(`  ${repoName}: pulling... done`);
     } catch (err) {
-      console.log(`failed\n    ${(err as Error).message}`);
+      console.log(`  ${repoName}: pulling... failed\n    ${(err as Error).message}`);
     }
-  }
+  });
 }

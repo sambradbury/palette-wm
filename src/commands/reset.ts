@@ -2,9 +2,10 @@ import { existsSync, realpathSync } from "node:fs";
 import { join, sep } from "node:path";
 import { readConfig } from "../lib/config.js";
 import { resetWorktree } from "../lib/git.js";
+import { forEachRepo } from "../lib/parallel.js";
 import { detectProject, getProjectDir } from "../lib/paths.js";
 
-export function resetCommand(options: { force?: boolean }): void {
+export async function resetCommand(options: { force?: boolean }): Promise<void> {
   const name = detectProject();
   const dir = name && getProjectDir(name);
   const projectDir = dir && existsSync(dir) && realpathSync(dir);
@@ -14,17 +15,17 @@ export function resetCommand(options: { force?: boolean }): void {
     return;
   }
 
-  for (const [repo, { branch }] of Object.entries(readConfig(name).repos)) {
+  await forEachRepo(readConfig(name).repos, async (repo, { branch }) => {
     try {
       const worktree = join(projectDir, repo);
       if (existsSync(worktree) && !realpathSync(worktree).startsWith(projectDir + sep)) {
         throw new Error("Worktree is outside the project");
       }
-      resetWorktree(worktree, branch, options.force);
+      await resetWorktree(worktree, branch, options.force);
       console.log(`${repo}: reset ${branch} to origin's default branch`);
     } catch (error) {
       console.error(`${repo}: ${(error as Error).message}`);
       process.exitCode = 1;
     }
-  }
+  });
 }

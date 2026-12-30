@@ -157,7 +157,7 @@ const knownCommands = new Set(
 
 const firstArg = process.argv[2];
 if (firstArg && !firstArg.startsWith("-") && !knownCommands.has(firstArg)) {
-  execCommand(process.argv.slice(2));
+  await execCommand(process.argv.slice(2));
 } else {
-  program.parse();
+  await program.parseAsync();
 }

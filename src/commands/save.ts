@@ -3,23 +3,24 @@ import { existsSync } from "node:fs";
 import { readConfig, writeConfig } from "../lib/config.js";
 import { generateAgentsFile } from "../lib/agents.js";
 import { currentBranch } from "../lib/git.js";
+import { forEachRepo } from "../lib/parallel.js";
 import { getProjectDir } from "../lib/paths.js";
 
-export function saveCommand(projectName: string): void {
+export async function saveCommand(projectName: string): Promise<void> {
   const config = readConfig(projectName);
   const projectDir = getProjectDir(projectName);
   let changed = false;
 
-  for (const [repoName, repoConfig] of Object.entries(config.repos)) {
+  await forEachRepo(config.repos, async (repoName, repoConfig) => {
     const worktreePath = join(projectDir, repoName);
 
     if (!existsSync(worktreePath)) {
       console.log(`  ${repoName}: skipped (worktree missing)`);
-      continue;
+      return;
     }
 
     try {
-      const branch = currentBranch(worktreePath);
+      const branch = await currentBranch(worktreePath);
       if (branch !== repoConfig.branch) {
         console.log(`  ${repoName}: ${repoConfig.branch} → ${branch}`);
         config.repos[repoName].branch = branch;
@@ -30,7 +31,7 @@ export function saveCommand(projectName: string): void {
     } catch {
       console.log(`  ${repoName}: could not read branch`);
     }
-  }
+  });
 
   if (changed) {
     writeConfig(config);

@@ -3,12 +3,12 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { readConfig } from "../lib/config.js";
 import { getStatus } from "../lib/git.js";
+import { forEachRepo } from "../lib/parallel.js";
 import { getProjectDir, getPaletteHome } from "../lib/paths.js";
 
-export function statusCommand(projectName?: string): void {
+export async function statusCommand(projectName?: string): Promise<void> {
   if (projectName) {
-    printProjectStatus(projectName);
-    return;
+    return printProjectStatus(projectName);
   }
 
   // Show status for all projects
@@ -25,11 +25,11 @@ export function statusCommand(projectName?: string): void {
 
   for (const name of projects) {
     console.log(`\n${name}`);
-    printProjectStatus(name, "  ");
+    await printProjectStatus(name, "  ");
   }
 }
 
-function printProjectStatus(projectName: string, indent = ""): void {
+async function printProjectStatus(projectName: string, indent = ""): Promise<void> {
   const config = readConfig(projectName);
   const projectDir = getProjectDir(projectName);
 
@@ -38,16 +38,16 @@ function printProjectStatus(projectName: string, indent = ""): void {
     return;
   }
 
-  for (const [repoName, repoConfig] of Object.entries(config.repos)) {
+  await forEachRepo(config.repos, async (repoName, repoConfig) => {
     const worktreePath = join(projectDir, repoName);
 
     if (!existsSync(worktreePath)) {
       console.log(`${indent}${repoName.padEnd(24)} ✗ worktree missing (expected: ${worktreePath})`);
-      continue;
+      return;
     }
 
     try {
-      const status = getStatus(worktreePath);
+      const status = await getStatus(worktreePath);
       const dirtyFlag = status.dirty ? " *" : "";
       const syncInfo =
         status.ahead > 0 || status.behind > 0
@@ -61,5 +61,5 @@ function printProjectStatus(projectName: string, indent = ""): void {
     } catch {
       console.log(`${indent}${repoName.padEnd(24)} (error reading status)`);
     }
-  }
+  });
 }

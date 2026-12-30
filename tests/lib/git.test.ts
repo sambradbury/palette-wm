@@ -94,19 +94,19 @@ describe("git", () => {
   });
 
   describe("currentBranch", () => {
-    test("returns the current branch name", () => {
-      expect(currentBranch(repoPath)).toBe("main");
+    test("returns the current branch name", async () => {
+      expect(await currentBranch(repoPath)).toBe("main");
     });
   });
 
   describe("addWorktree / removeWorktree", () => {
-    test("creates a worktree on a new branch and removes it cleanly", () => {
+    test("creates a worktree on a new branch and removes it cleanly", async () => {
       const worktreePath = join(tempDir, "worktree-a");
 
       addWorktree(repoPath, worktreePath, "feature/test-branch");
 
       expect(isGitRepo(worktreePath)).toBe(true);
-      expect(currentBranch(worktreePath)).toBe("feature/test-branch");
+      expect(await currentBranch(worktreePath)).toBe("feature/test-branch");
 
       removeWorktree(worktreePath);
 
@@ -120,7 +120,7 @@ describe("git", () => {
       ).toThrow();
     });
 
-    test("creates new branches from the fetched remote default branch", () => {
+    test("creates new branches from the fetched remote default branch", async () => {
       const remotePath = join(tempDir, "remote.git");
       const clonePath = join(tempDir, "clone");
       const worktreePath = join(tempDir, "worktree-default-base");
@@ -136,7 +136,7 @@ describe("git", () => {
 
       addWorktree(clonePath, worktreePath, "feature/from-default");
 
-      expect(currentBranch(worktreePath)).toBe("feature/from-default");
+      expect(await currentBranch(worktreePath)).toBe("feature/from-default");
       expect(git("git rev-parse HEAD", worktreePath)).toBe(defaultBranchHead);
       expect(git("git rev-parse HEAD", clonePath)).not.toBe(defaultBranchHead);
 
@@ -164,24 +164,24 @@ describe("git", () => {
   });
 
   describe("getStatus", () => {
-    test("returns clean status for unmodified worktree", () => {
+    test("returns clean status for unmodified worktree", async () => {
       const worktreePath = join(tempDir, "worktree-status");
       addWorktree(repoPath, worktreePath, "feature/status-test");
 
-      const status = getStatus(worktreePath);
+      const status = await getStatus(worktreePath);
       expect(status.branch).toBe("feature/status-test");
       expect(status.dirty).toBe(false);
 
       removeWorktree(worktreePath);
     });
 
-    test("reports dirty when there are uncommitted changes", () => {
+    test("reports dirty when there are uncommitted changes", async () => {
       const worktreePath = join(tempDir, "worktree-dirty");
       addWorktree(repoPath, worktreePath, "feature/dirty-test");
 
       writeFileSync(join(worktreePath, "new-file.txt"), "uncommitted");
 
-      const status = getStatus(worktreePath);
+      const status = await getStatus(worktreePath);
       expect(status.dirty).toBe(true);
 
       removeWorktree(worktreePath, true);

@@ -129,6 +129,17 @@ palette open api-redesign --editor cursor
 palette open api-redesign --editor code
 ```
 
+### Parallel commands
+
+`pal reset`, `pal sync`, `pal status`, `pal save`, and commands like `pal git fetch`
+run in up to four repos at a time within each project. Set `PALETTE_JOBS` to a
+positive integer to change the limit. Operations within a single repo still run
+in order.
+
+Parallel commands like `pal git status` buffer each repo's output until it
+finishes and do not share terminal input. Use `PALETTE_JOBS=1 pal git add -p`
+for interactive commands or to stream output one repo at a time.
+
 ### Check status across all repos
 
 ```bash
